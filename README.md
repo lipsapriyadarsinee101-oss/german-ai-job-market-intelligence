@@ -10,7 +10,10 @@ An interactive Streamlit portfolio application for analysing Germany's AI and da
 - Personal job-fit scorer that identifies matched skills and development gaps
 - Ranked job recommendations based on a candidate's skill profile
 - CSV upload for real datasets and download of filtered results
-- Reproducible built-in demo dataset, so the app works immediately
+- Live German job ingestion from the public Arbeitnow API
+- Full job-description cleaning and keyword-based role, level, skill, and language analysis
+- Direct application links and hourly data caching
+- Reproducible built-in demo dataset as a resilient fallback
 
 ## Run locally
 
@@ -44,7 +47,7 @@ The `Skills` field should contain comma-separated values. The `Posted` field sho
 
 ## Data note
 
-The built-in records are synthetic and clearly labelled in the application. They demonstrate the analytical product without presenting generated figures as real market evidence. For a production version, upload a sourced and regularly refreshed dataset.
+The default mode requests current public listings through the [Arbeitnow Job Board API](https://www.arbeitnow.com/blog/job-board-api) and preserves links to the original listings. It is not a complete census of every German vacancy: coverage depends on the source and jobs change continuously. Extracted skills, seniority, and language requirements are keyword-based inferences and should be verified against the original description. Synthetic records are clearly labelled and used only if the live source is unavailable or the user selects demo mode.
 
 ## Technology
 
