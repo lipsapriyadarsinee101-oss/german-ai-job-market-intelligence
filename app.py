@@ -84,7 +84,7 @@ with st.sidebar:
     cities = st.multiselect("City", sorted(source["City"].dropna().unique()), default=[])
     roles = st.multiselect("Role contains", list(ROLE_SKILLS), default=[])
     levels = st.multiselect("Experience level", LEVELS, default=[])
-    languages = st.multiselect("Language requirement", LANGUAGES, default=[])
+    languages = st.multiselect("Language requirement", sorted(source["Language"].dropna().unique()), default=[])
     modes = st.multiselect("Work mode", sorted(source["Work Mode"].dropna().unique()), default=[])
     keyword = st.text_input("Keyword", placeholder="e.g. Python, LLM, Power BI")
 
@@ -102,14 +102,16 @@ if df.empty:
     st.warning("No jobs match these filters. Remove one or more filters.")
     st.stop()
 
-salary_mid = ((df["Salary Min (€)"] + df["Salary Max (€)"]) / 2)
+salary_min = pd.to_numeric(df["Salary Min (€)"], errors="coerce")
+salary_max = pd.to_numeric(df["Salary Max (€)"], errors="coerce")
+salary_mid = (salary_min + salary_max) / 2
 english_share = df["Language"].eq("English only").mean() * 100
 remote_share = df["Work Mode"].eq("Remote").mean() * 100
 fresh_jobs = (pd.to_datetime(df["Posted"]).dt.date >= date.today() - timedelta(days=7)).sum()
 
 a,b,c,d = st.columns(4)
 a.metric("Matching jobs", f"{len(df):,}")
-b.metric("Median salary", f"€{salary_mid.median():,.0f}")
+b.metric("Median salary", f"€{salary_mid.median():,.0f}" if salary_mid.notna().any() else "Not disclosed")
 c.metric("English-only roles", f"{english_share:.0f}%")
 d.metric("Posted in 7 days", f"{fresh_jobs:,}")
 
@@ -136,12 +138,14 @@ with tabs[1]:
     left.plotly_chart(px.bar(skills, x="Jobs", y="Skill", orientation="h", title="Most requested skills",
                              color="Jobs", color_continuous_scale="Teal").update_layout(yaxis={"categoryorder":"total ascending"}),
                       use_container_width=True)
-    salary = df.assign(**{"Average Salary (€)": salary_mid}).groupby("Level", as_index=False)["Average Salary (€)"].median()
-    salary["Level"] = pd.Categorical(salary["Level"], LEVELS, ordered=True)
-    salary = salary.sort_values("Level")
-    right.plotly_chart(px.bar(salary, x="Level", y="Average Salary (€)", title="Median salary by level",
-                              color="Level", text_auto=",.0f"), use_container_width=True)
-    st.info("Salary figures in the built-in demo data are illustrative. Upload a sourced CSV for evidence-based analysis.")
+    salary = df.assign(**{"Average Salary (€)": salary_mid}).dropna(subset=["Average Salary (€)"])
+    if salary.empty:
+        right.info("Most live listings do not publish salary figures.")
+    else:
+        salary = salary.groupby("Level", as_index=False)["Average Salary (€)"].median()
+        right.plotly_chart(px.bar(salary, x="Level", y="Average Salary (€)", title="Median salary by level",
+                                  color="Level", text_auto=",.0f"), use_container_width=True)
+    st.info("Live descriptions are analysed automatically. Language and skill labels are model-free keyword inferences; verify each original listing.")
 
 with tabs[2]:
     st.subheader("Personal job-fit scorer")
@@ -167,7 +171,12 @@ with tabs[2]:
 
 with tabs[3]:
     st.subheader("Filtered opportunities")
-    st.dataframe(df.sort_values("Posted", ascending=False), use_container_width=True, hide_index=True)
+    display_columns = [x for x in ["Job Title", "Company", "City", "Work Mode", "Level", "Language", "Skills", "Description", "Posted", "Apply URL", "Source"] if x in df.columns]
+    st.dataframe(
+        df.sort_values("Posted", ascending=False)[display_columns],
+        use_container_width=True, hide_index=True,
+        column_config={"Apply URL": st.column_config.LinkColumn("Application link", display_text="Open job")}
+    )
     st.download_button("Download filtered jobs", df.to_csv(index=False).encode("utf-8"),
                        "german_ai_jobs_filtered.csv", "text/csv", use_container_width=True)
 
